@@ -1,0 +1,217 @@
+
+
+-- TABLES AND VALUES
+
+CREATE DATABASE FlightDB;
+
+CREATE TABLE Users (
+    UserId INT IDENTITY PRIMARY KEY,
+    UserName VARCHAR(50) NOT NULL UNIQUE,
+    Password VARCHAR(100) NOT NULL
+);
+
+
+INSERT INTO Users (UserName, Password)
+VALUES
+('admin', 'admin123');
+
+
+CREATE TABLE Countries (
+    CountryId INT IDENTITY PRIMARY KEY,
+    CountryName VARCHAR(100) NOT NULL UNIQUE
+);
+
+INSERT INTO Countries (CountryName)
+VALUES
+('India'),
+('Dubai'),
+('England');
+
+
+CREATE TABLE Cities (
+    CityId INT IDENTITY PRIMARY KEY,
+    CityName VARCHAR(100) NOT NULL,
+    CountryId INT NOT NULL,
+
+    CONSTRAINT FK_Cities_Countries
+    FOREIGN KEY (CountryId) REFERENCES Countries(CountryId)
+);
+
+
+INSERT INTO Cities (CityName, CountryId)
+VALUES
+('Chennai', 1),
+('Bangalore', 1),
+('Abu Dhabi', 2),
+('Manchester', 3),
+('London', 3);
+
+
+
+CREATE TABLE Airports (
+    AirportId INT IDENTITY PRIMARY KEY,
+    AirportName VARCHAR(150) NOT NULL,
+    CityId INT NOT NULL,
+    CountryId INT NOT NULL,
+
+    CONSTRAINT FK_Airports_Cities
+    FOREIGN KEY (CityId) REFERENCES Cities(CityId),
+
+    CONSTRAINT FK_Airports_Countries
+    FOREIGN KEY (CountryId) REFERENCES Countries(CountryId)
+);
+
+
+INSERT INTO Airports (AirportName, CityId, CountryId)
+VALUES
+-- India
+('Chennai International Airport', 1, 1),
+('Kempegowda International Airport', 2, 1),
+
+-- Dubai
+('Abu Dhabi International Airport', 3, 2),
+
+-- England
+('Manchester Airport', 4, 3),
+('Heathrow Airport', 5, 3);
+
+
+CREATE TABLE Flights (
+    FlightId INT IDENTITY PRIMARY KEY,
+    FlightName VARCHAR(100) NOT NULL
+);
+
+INSERT INTO Flights (FlightName)
+VALUES
+('Air India AI-201'),
+('IndiGo 6E-505'),
+('Emirates EK-508'),
+('British Airways BA-305'),
+('Etihad EY-404');
+
+
+
+CREATE TABLE Schedules (
+    ScheduleId INT IDENTITY PRIMARY KEY,
+    FlightId INT NOT NULL,
+    DepartureAirportId INT NOT NULL,
+    DepartureTime DATETIME NOT NULL,
+    ArrivalAirportId INT NOT NULL,
+    ArrivalDate DATE NOT NULL,
+    ArrivalTime TIME NOT NULL,
+
+    CONSTRAINT FK_Schedules_Flights
+    FOREIGN KEY (FlightId) REFERENCES Flights(FlightId),
+
+    CONSTRAINT FK_Schedules_DepAirport
+    FOREIGN KEY (DepartureAirportId) REFERENCES Airports(AirportId),
+
+    CONSTRAINT FK_Schedules_ArrAirport
+    FOREIGN KEY (ArrivalAirportId) REFERENCES Airports(AirportId)
+);
+
+
+INSERT INTO Schedules
+(FlightId, DepartureAirportId, DepartureTime,
+ ArrivalAirportId, ArrivalDate, ArrivalTime)
+VALUES
+(1, 1, '2026-02-01 06:30', 3, '2026-02-01', '10:00'),
+(2, 2, '2026-02-02 08:45', 5, '2026-02-02', '14:15');
+
+
+-- STORED PROCEDURES
+
+CREATE PROCEDURE sp_AdminLogin
+    @UserName VARCHAR(50),
+    @Password VARCHAR(100)
+AS
+BEGIN
+    SELECT UserId, UserName
+    FROM Users
+    WHERE UserName = @UserName
+      AND Password = @Password;
+END;
+
+
+
+CREATE PROCEDURE sp_GetAllFlights
+AS
+BEGIN
+    SELECT FlightId, FlightName
+    FROM Flights;
+END;
+
+
+
+CREATE PROCEDURE sp_AddSchedule
+    @FlightId INT,
+    @DepartureAirportId INT,
+    @DepartureTime DATETIME,
+    @ArrivalAirportId INT,
+    @ArrivalDate DATE,
+    @ArrivalTime TIME
+AS
+BEGIN
+    INSERT INTO Schedules
+    (FlightId, DepartureAirportId, DepartureTime,
+     ArrivalAirportId, ArrivalDate, ArrivalTime)
+    VALUES
+    (@FlightId, @DepartureAirportId, @DepartureTime,
+     @ArrivalAirportId, @ArrivalDate, @ArrivalTime);
+END;
+
+
+
+CREATE PROCEDURE sp_GetAllSchedules
+AS
+BEGIN
+    SELECT 
+        s.ScheduleId,
+        f.FlightName,
+        da.AirportName AS DepartureAirport,
+        s.DepartureTime,
+        aa.AirportName AS ArrivalAirport,
+        s.ArrivalDate,
+        s.ArrivalTime
+    FROM Schedules s
+    JOIN Flights f ON s.FlightId = f.FlightId
+    JOIN Airports da ON s.DepartureAirportId = da.AirportId
+    JOIN Airports aa ON s.ArrivalAirportId = aa.AirportId;
+END;
+
+
+
+CREATE PROCEDURE sp_GetScheduleById
+    @ScheduleId INT
+AS
+BEGIN
+    SELECT *
+    FROM Schedules
+    WHERE ScheduleId = @ScheduleId;
+END;
+
+
+
+CREATE PROCEDURE sp_UpdateSchedule
+    @ScheduleId INT,
+    @FlightId INT,
+    @DepartureAirportId INT,
+    @DepartureTime DATETIME,
+    @ArrivalAirportId INT,
+    @ArrivalDate DATE,
+    @ArrivalTime TIME
+AS
+BEGIN
+    UPDATE Schedules
+    SET FlightId = @FlightId,
+        DepartureAirportId = @DepartureAirportId,
+        DepartureTime = @DepartureTime,
+        ArrivalAirportId = @ArrivalAirportId,
+        ArrivalDate = @ArrivalDate,
+        ArrivalTime = @ArrivalTime
+    WHERE ScheduleId = @ScheduleId;
+END;
+
+
+
+SELECT @@VERSION
